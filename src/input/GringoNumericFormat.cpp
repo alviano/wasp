@@ -191,7 +191,7 @@ GringoNumericFormat::readChoiceRule(
 
         if( atomData[ tmp ].readNormalRule_positiveLiterals == readNormalRule_numberOfCalls )
             continue;
-        if( solver.isFalse( tmp ) || tmp == head[ 0 ] || atomData[ tmp ].readNormalRule_negativeLiterals == readNormalRule_numberOfCalls )
+        if( solver.isFalse( tmp ) || atomData[ tmp ].readNormalRule_negativeLiterals == readNormalRule_numberOfCalls )
         {
             delete rule;
             skipLiterals( input, bodySize );
@@ -212,7 +212,7 @@ GringoNumericFormat::readChoiceRule(
     statistics( &solver, readChoiceRule() );
     for( unsigned i = 1; i < headSize; ++i )
     {
-        if( atomData[ head[ i ] ].readNormalRule_negativeLiterals == readNormalRule_numberOfCalls )
+        if( atomData[ head[ i ] ].readNormalRule_negativeLiterals == readNormalRule_numberOfCalls || atomData[ head[ i ] ].readNormalRule_positiveLiterals == readNormalRule_numberOfCalls )
             continue;
         Rule* r = new Rule( *rule );
         r->literals[ 0 ] = Literal::newPossiblySupportedHeadAtom( head[ i ] );
@@ -220,7 +220,7 @@ GringoNumericFormat::readChoiceRule(
         add( r, true, 0 );
     }
 
-    if( atomData[ head[ 0 ] ].readNormalRule_negativeLiterals == readNormalRule_numberOfCalls )
+    if( atomData[ head[ 0 ] ].readNormalRule_negativeLiterals == readNormalRule_numberOfCalls || atomData[ head[ 0 ] ].readNormalRule_positiveLiterals == readNormalRule_numberOfCalls )
         delete rule;
     else
         add( rule, true, 0 );
@@ -1142,6 +1142,21 @@ GringoNumericFormat::processRecursivePositiveCrule(
 
     Component* component = solver.getComponent( variable );
     assert( component != NULL );
+
+    bool hasInternal = false;
+    for( unsigned int j = 1; j < crule->size() && !hasInternal; j++ )
+    {
+        Literal l = crule->getAt( j );
+        if( !l.isDoubleNegatedBodyLiteral() && l.isNegative() && l.getVariable() != variable && solver.inTheSameComponent( l.getVariable(), variable ) )
+            hasInternal = true;
+    }
+    if( !hasInternal )
+    {
+        component->addExternalLiteralForVariable( variable, Literal( variable, POSITIVE ) );
+        for( unsigned int j = 1; j < crule->size(); j++ )
+            solver.setFrozen( crule->getAt( j ).getVariable() );
+        return;
+    }
     component->setAuxVariable( variable );
 
     for( unsigned int j = 1; j < crule->size(); j++ )
@@ -1185,6 +1200,7 @@ GringoNumericFormat::processRecursiveNegativeCrule(
     assert( solver.isInCyclicComponent( variable ) );
 
     trace_msg( parser, 2, "Creating GUS data structures for variable " << Literal( variable, POSITIVE ) << ", which has " << crule->size() - 1 << " supporting rules" );
+    solver.setFrozen( variable );
 
     Component* component = solver.getComponent( variable );
     assert( component != NULL );
@@ -2146,19 +2162,15 @@ GringoNumericFormat::computeCompletion()
                 Literal lit2 = crule->getAt( j ).getOppositeLiteral();
                 if( solver.isTrue( lit2 ) || crule->getAt( j ) == lit )
                     continue;
-                assert( solver.isUndefined( lit ) );
-                assert( solver.isUndefined( lit2 ) );
                 
                 trace_msg( parser, 3, "Adding binary clause " << lit << " | " << lit2 );
 
-                solver.addClause( lit, lit2 );
-                assert( propagatedLiterals == solver.numberOfAssignedLiterals() );
+                addBinaryImplication( lit.getOppositeLiteral(), lit2 );
             }
         }
         trace_msg( parser, 3, "Adding clause " << *crule );
         solver.cleanAndAddClause( crule );
         
-        assert_msg( propagatedLiterals == solver.numberOfAssignedLiterals() || ( propagatedLiterals + 1 == solver.numberOfAssignedLiterals() && solver.getAssignedVariable( propagatedLiterals ) == lit.getVariable() && lit.getVariable() >= atomData.size() ), "difference is " << ( solver.numberOfAssignedLiterals() - propagatedLiterals ) );
         propagatedLiterals = solver.numberOfAssignedLiterals();
     }    
 }
