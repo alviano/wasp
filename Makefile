@@ -129,7 +129,7 @@ BINARY_WASP = $(BINARY)
 TESTS_COMMAND_wasp = $(BINARY_WASP) -n 0 --silent
 TESTS_COMMAND_waspweak = $(BINARY_WASP) --silent
 TESTS_COMMAND_AllAnswerSets = $(TESTS_COMMAND_wasp)
-TESTS_COMMAND_gringo = gringo3 | $(TESTS_COMMAND_wasp)
+TESTS_COMMAND_gringo = gringo --output=smodels | $(TESTS_COMMAND_wasp)
 TESTS_COMMAND_SatModel = $(BINARY_WASP)
 TESTS_COMMAND_WeakConstraints = $(TESTS_COMMAND_waspweak)
 

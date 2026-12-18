@@ -1539,7 +1539,8 @@ Solver::analyzeConflict()
 void
 Solver::clearConflictStatus()
 {
-    resetPostPropagators();
+    if( currentDecisionLevel != 0 || conflictDetected() )
+        resetPostPropagators();
     conflictLiteral = Literal::null;
     conflictClause = NULL;
 }
